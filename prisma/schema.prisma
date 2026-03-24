@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReportTargetType {
+  KEBAB
+  REVIEW
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  REJECTED
+}
+
+model User {
+  id          String   @id @default(cuid())
+  displayName String
+  email       String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  kebabs  Kebab[]
+  reviews Review[]
+}
+
+model Kebab {
+  id            String   @id @default(cuid())
+  osmRef        String?  @unique
+  source        String   @default("COMMUNITY")
+  name          String
+  address       String
+  city          String
+  region        String?
+  price         Decimal  @db.Decimal(5, 2)
+  priceVerified Boolean  @default(false)
+  imageUrl      String?
+  description   String
+  latitude      Float
+  longitude     Float
+  avgRating     Float    @default(0)
+  reviewCount   Int      @default(0)
+  isValidated   Boolean  @default(false)
+  isFlagged     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  submittedById String?
+
+  submittedBy User?    @relation(fields: [submittedById], references: [id])
+  reviews     Review[]
+  reports     Report[]
+
+  @@index([city])
+  @@index([price])
+  @@index([avgRating])
+  @@index([latitude, longitude])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  kebabId   String
+  userId    String?
+  userName  String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+
+  kebab   Kebab   @relation(fields: [kebabId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id])
+  reports Report[]
+
+  @@index([kebabId])
+  @@index([rating])
+}
+
+model Report {
+  id         String           @id @default(cuid())
+  targetType ReportTargetType
+  reason     String
+  status     ReportStatus     @default(PENDING)
+  kebabId    String?
+  reviewId   String?
+  createdAt  DateTime         @default(now())
+
+  kebab  Kebab?  @relation(fields: [kebabId], references: [id], onDelete: Cascade)
+  review Review? @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, status])
+}
